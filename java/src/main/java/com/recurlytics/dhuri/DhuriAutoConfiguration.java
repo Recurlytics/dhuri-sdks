@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -44,5 +45,13 @@ public class DhuriAutoConfiguration {
             JsonNode set = http.get().uri(uri).retrieve().body(JsonNode.class);
             return set;
         });
+    }
+
+    /** With {@code dhuri.api.url} and {@code dhuri.api.key} set, plans and payment links are a bean too. */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "dhuri.api", name = "key")
+    public DhuriBilling dhuriBilling(Environment env) {
+        return new DhuriBilling(env.getRequiredProperty("dhuri.api.url"), env.getRequiredProperty("dhuri.api.key"));
     }
 }

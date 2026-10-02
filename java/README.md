@@ -41,9 +41,36 @@ and the signature will not match. `verifyDetailed` returns the reason instead of
 The timestamp is checked as well as the signature, so a captured request cannot be replayed forever.
 The default window is five minutes; `new WebhookVerifier(secret, Duration.ofSeconds(30))` tightens it.
 
+## Sell plans with payment links
+
+```java
+var billing = new DhuriBilling("https://api.example.com", System.getenv("DHURI_API_KEY")); // sk_…, server side only
+
+for (DhuriBilling.Offer o : billing.pricing()) {
+    // o.planName(), o.durationDays(), o.prices() in minor units
+    if (o.paymentUrl() != null) {
+        // render a "Buy" button that opens o.paymentUrl()
+    }
+}
+
+billing.createPaymentLink("pro");          // once per plan, or create it in the console
+```
+
+The link opens Dhuri's hosted page: the buyer picks a price, signs in or registers, pays, and the plan
+is assigned to their account when the payment is confirmed. Your app learns about it from the
+`plan.assigned` webhook or the `plans` claim on their next token.
+
+`paymentUrl` is null when no link is on for the plan, or the environment cannot take payments yet.
+Show no buy button then. Prices are set by an admin in the console; an API key can read them and
+open links, never change what anything costs. Refusals throw `DhuriApiException` with a stable
+`code()` such as `no_price`.
+
+Signed-in users can also buy and renew from the hosted account page, with no code on your side.
+
 ## Spring Boot
 
-Add the dependency and set two properties. The verifier is then a bean, with no code:
+Add the dependency and set two properties. The verifier is then a bean, with no code (add
+`dhuri.api.url` and `dhuri.api.key` and `DhuriBilling` is a bean too):
 
 ```yaml
 dhuri:

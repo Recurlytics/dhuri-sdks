@@ -22,9 +22,12 @@ user mapping to your own id means a signed-in user needs no lookup.
 **Verify a webhook** — check `Dhuri-Signature` against `<timestamp>.<body>`, constant-time, inside a
 time window. Without the window a captured delivery could be replayed indefinitely.
 
-Both halves are the part an application cannot write casually and get right. Everything else —
-provisioning users, managing entitlements — is either not implemented yet or belongs in your own
-code.
+**Sell plans** — list plans with their prices and payment links, and open links, with the
+environment's secret API key. The hosted page does the rest: sign-in, checkout, and assigning the plan.
+
+The verifying halves are the part an application cannot write casually and get right. Everything
+else — provisioning users, managing entitlements — is either not implemented yet or belongs in your
+own code.
 
 ## Adding a language
 
