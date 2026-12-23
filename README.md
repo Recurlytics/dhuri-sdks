@@ -1,6 +1,6 @@
 # Dhuri SDKs
 
-Client libraries for [Dhuri One](https://dhuri.recurlytics.com).
+Client libraries for [Dhuri One](https://one.dhuritech.com).
 
 Each language is a subdirectory with its own build, version, and release. They are kept together
 because they are the same surface: what an application must do correctly to accept Dhuri as its
@@ -8,7 +8,8 @@ identity provider.
 
 | Language | Path | Package | Status |
 |---|---|---|---|
-| Java | [`java/`](java/) | `com.recurlytics:dhuri-sdk-java` | Released |
+| TypeScript | [`typescript/`](typescript/) | `@dhuri/one` | Not yet published |
+| Java | [`java/`](java/) | `com.dhuritech:dhuri-one` | Not yet published |
 
 ## What the SDKs do
 
@@ -31,10 +32,10 @@ own code.
 
 ## Adding a language
 
-1. Create `typescript/`, `python/`, etc. with its own build and version.
+1. Create `python/`, `go/`, etc. with its own build and version.
 2. Cover the same contract: issuer pinning, audience pinning, unknown-key refetch, key fetch
    failure, and a rejected case for every refusal reason.
-3. Keep the package name under `com.recurlytics`.
+3. Publish under the Dhuri name.
 
 The rejection cases are the tests worth keeping. A verifier that only proves it accepts a good token
 proves almost nothing.
@@ -42,7 +43,8 @@ proves almost nothing.
 ## Releasing
 
 Releases are tagged and published from CI. See [`java/RELEASING.md`](java/RELEASING.md) for the
-Maven Central specifics — namespace verification, signing, and the one-time portal setup.
+Maven Central specifics — namespace verification, signing, and the one-time portal setup — and
+[`typescript/RELEASING.md`](typescript/RELEASING.md) for npm.
 
 ## License
 
