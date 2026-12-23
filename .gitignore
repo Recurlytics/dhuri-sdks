@@ -5,3 +5,9 @@ target/
 .idea/
 *.iml
 .vscode/
+node_modules/
+dist/
+.next/
+.env.local
+*.tgz
+*.tsbuildinfo
