@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- The last release under the old name. It holds no code and sends builds to com.dhuritech:dhuri-one. -->
+  <groupId>com.recurlytics</groupId>
+  <artifactId>dhuri-sdk-java</artifactId>
+  <version>0.3.1</version>
+  <packaging>pom</packaging>
+
+  <name>Dhuri One Java SDK (moved)</name>
+  <description>Moved to com.dhuritech:dhuri-one. Classes are now in the com.dhuritech.one package.</description>
+  <url>https://one.dhuritech.com</url>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <organization>Dhuri</organization>
+      <organizationUrl>https://dhuritech.com</organizationUrl>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/Recurlytics/dhuri-sdks.git</connection>
+    <developerConnection>scm:git:git@github.com:Recurlytics/dhuri-sdks.git</developerConnection>
+    <url>https://github.com/Recurlytics/dhuri-sdks</url>
+    <tag>relocate-0.3.1</tag>
+  </scm>
+
+  <distributionManagement>
+    <relocation>
+      <groupId>com.dhuritech</groupId>
+      <artifactId>dhuri-one</artifactId>
+      <version>0.3.1</version>
+      <message>Moved to com.dhuritech:dhuri-one. Update your imports to com.dhuritech.one.</message>
+    </relocation>
+  </distributionManagement>
+
+  <profiles>
+    <!-- Publishing. Inactive by design: a normal build needs neither a GPG key nor a network
+         round trip, so `mvn test` works the same on a laptop as in CI. Activate with -Prelease. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <!-- Every artifact must be signed. Unverifiable uploads are rejected outright. -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.7</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <configuration>
+                  <gpgArguments>
+                    <arg>--pinentry-mode</arg>
+                    <arg>loopback</arg>
+                  </gpgArguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- Uploads to the Sonatype Central Portal, the current home of Maven Central. -->
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.9.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>
