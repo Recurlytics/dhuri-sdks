@@ -6,7 +6,7 @@ Accept Dhuri One as your identity provider, and verify the webhooks it sends you
 <dependency>
   <groupId>com.dhuritech</groupId>
   <artifactId>dhuri-one</artifactId>
-  <version>0.3.0</version>
+  <version>0.3.1</version>
 </dependency>
 ```
 
@@ -128,7 +128,7 @@ provider outage should not sign everyone out.
 
 Version 0.2.0 stays on Maven Central but gets no more releases. To move:
 
-1. Change the dependency to `com.dhuritech:dhuri-one:0.3.0`.
+1. Change the dependency to `com.dhuritech:dhuri-one:0.3.1`.
 2. Change imports from `com.recurlytics.dhuri` to `com.dhuritech.one`. Your `dhuri.*` properties stay the same.
 3. `features()` is now a map of feature name to value, and `hasFeature` reads it correctly. In 0.2.0 it
    always answered `false` for tokens from Dhuri One.

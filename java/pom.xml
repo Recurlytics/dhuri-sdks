@@ -6,7 +6,7 @@
 
   <groupId>com.dhuritech</groupId>
   <artifactId>dhuri-one</artifactId>
-  <version>0.3.0</version>
+  <version>0.3.1</version>
   <packaging>jar</packaging>
 
   <name>Dhuri One Java SDK</name>
@@ -36,7 +36,7 @@
     <connection>scm:git:https://github.com/Recurlytics/dhuri-sdks.git</connection>
     <developerConnection>scm:git:git@github.com:Recurlytics/dhuri-sdks.git</developerConnection>
     <url>https://github.com/Recurlytics/dhuri-sdks</url>
-    <tag>v0.3.0</tag>
+    <tag>v0.3.1</tag>
   </scm>
 
   <issueManagement>
@@ -49,7 +49,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <jjwt.version>0.12.6</jjwt.version>
-    <jackson.version>2.19.4</jackson.version>
+    <jackson.version>2.21.10</jackson.version>
     <slf4j.version>2.0.18</slf4j.version>
     <junit.version>5.11.3</junit.version>
     <assertj.version>3.26.3</assertj.version>
@@ -98,7 +98,7 @@
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-web</artifactId>
-      <version>6.2.9</version>
+      <version>6.2.19</version>
       <optional>true</optional>
     </dependency>
     <dependency>
