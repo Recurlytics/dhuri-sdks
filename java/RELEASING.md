@@ -50,23 +50,14 @@ The `<id>` must be `central` — that is what `central-publishing-maven-plugin` 
 
 ### 4. Signing key
 
-A 4096-bit RSA key already exists on this machine:
+A 4096-bit RSA release key signs every artifact:
 
 ```
 fingerprint: 527899E13F57931CF30F2BEE41D6CB21A1216C44
-key id:      41D6CB21A1216C44
-uid:         Recurlytics <security@recurlytics.com>
 expires:     2028-09-26
-passphrase:  ~/.gnupg/dhuri-signing-passphrase   (mode 600)
 ```
 
-The passphrase file is a bootstrap convenience. **Change it** — ideally to something you store in a
-password manager rather than on disk:
-
-```sh
-gpg --passwd 41D6CB21A1216C44
-rm ~/.gnupg/dhuri-signing-passphrase
-```
+Keep its passphrase in a password manager.
 
 The **public** key must be on a keyserver so Central can verify signatures. It has been sent to
 three; re-send after any change:
@@ -80,9 +71,8 @@ gpg --keyserver pgp.mit.edu --send-keys 527899E13F57931CF30F2BEE41D6CB21A1216C44
 `keys.openpgp.org` does not publish the email address until you click its confirmation link; the key
 is still usable for verification either way.
 
-**Back up the revocation certificate** — it is at
-`~/.gnupg/openpgp-revocs.d/527899E13F57931CF30F2BEE41D6CB21A1216C44.rev`. If the key is ever
-compromised, that is how you invalidate it publicly. Store it somewhere that is not this laptop.
+**Back up the revocation certificate** (under `openpgp-revocs.d` in your GnuPG directory) somewhere other than the release machine. If the key is ever
+compromised, that is how you invalidate it publicly.
 
 ---
 
