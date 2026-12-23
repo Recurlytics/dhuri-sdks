@@ -17,24 +17,14 @@ from you do not: a namespace you control, a token, a signing key, and a release 
 owns `Recurlytics` is the fastest path, since GitHub ownership is also accepted as namespace
 verification.
 
-### 2. Verify the `com.recurlytics` namespace
+### 2. Verify the `com.dhuritech` namespace
 
 This is the step that stops someone else from publishing under your group.
 
-1. Portal → **Namespaces** → **Verify a namespace** (or *Add Namespace*).
-2. Choose **DNS** verification and enter `com.recurlytics`.
-3. The portal gives you a **TXT record**: a hostname under `recurlytics.com` and a value to paste.
-4. Add it in Cloudflare: **DNS** → `recurlytics.com` → **Add record** → type **TXT**, name as given,
-   value as given, proxy **DNS only** (the orange cloud must be **off** — proxied records cannot
-   serve TXT verification).
-5. Back in the portal, hit **Verify**. Propagation is usually minutes; Cloudflare's edge can make it
-   look immediate.
-
-If the portal offers **GitHub** verification instead, use it: confirm it points at
-`Recurlytics/dhuri-sdks`.
-
-> `io.dhuri` was deliberately not used. Verifying it would require owning `dhuri.io`, which has no
-> DNS records at all.
+1. Portal → **Namespaces** → **Add Namespace**, and enter `com.dhuritech`.
+2. The portal shows a verification code.
+3. In Cloudflare: **DNS** → `dhuritech.com` → **Add record** → type **TXT**, name `@`, the code as the value.
+4. Back in the portal, press **Verify**. This usually takes a few minutes.
 
 ### 3. Generate a portal token
 
@@ -102,8 +92,8 @@ compromised, that is how you invalidate it publicly. Store it somewhere that is 
 
 Edit `java/pom.xml` — `<version>` — and the `<tag>` inside `<scm>`.
 
-Versions are never reused. Once `0.1.0` is on Central it is there permanently; a fix ships as
-`0.1.1`.
+Versions are never reused. Once `0.3.0` is on Central it is there permanently; a fix ships as
+`0.3.1`.
 
 ### 2. Verify locally
 
@@ -123,9 +113,9 @@ gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
 ### 3. Tag and push
 
 ```sh
-git commit -am "Release 0.1.1"
-git tag -a v0.1.1 -m "Release 0.1.1"
-git push origin main v0.1.1
+git commit -am "Release 0.3.1"
+git tag -a v0.3.1 -m "Release 0.3.1"
+git push origin main v0.3.1
 ```
 
 CI checks that the tag matches the POM version, then runs `mvn -Prelease deploy`. The workflow waits
@@ -169,6 +159,5 @@ the CLI output.
 ## Adding a language later
 
 A TypeScript or Python release needs the same four things in its own file: verified namespace
-(already done for `com.recurlytics`), a token, a signature where the ecosystem expects one
-(sigstore/OIDC for npm and PyPI, no GPG), and a tag-gated workflow. The namespace you verified once
-here is shared by all of them.
+(for Java, `com.dhuritech`), a token, a signature where the ecosystem expects one
+(sigstore/OIDC for npm and PyPI, no GPG), and a tag-gated workflow. Each ecosystem has its own namespace.

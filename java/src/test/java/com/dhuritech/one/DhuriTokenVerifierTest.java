@@ -1,4 +1,4 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -84,7 +85,9 @@ class DhuriTokenVerifierTest {
                 .issuer(iss).audience().add(aud).and()
                 .subject("usr_01a0ddec3fc87290a9ff42247b57a0ed")
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(3600)));
-        claims.forEach(b::claim);
+        Map<String, Object> all = new HashMap<>(Map.of("token_use", "access"));
+        all.putAll(claims);
+        all.forEach(b::claim);
         return b.signWith(key, Jwts.SIG.RS256).compact();
     }
 
@@ -102,7 +105,9 @@ class DhuriTokenVerifierTest {
                 "env", "env_01a0ddec3fc87290a9ff42247b57a0ed",
                 "team_id", "team_abc",
                 "roles", List.of("student"),
-                "features", List.of("speaking.mock"),
+                "permissions", List.of("lessons:*"),
+                "features", Map.of("speaking.mock", true, "tutor.minutes", 30, "exams", "unlimited",
+                        "downloads", false, "seats", 0),
                 "plans", List.of("premium-30d"))));
 
         assertThat(u).isNotNull();
@@ -114,6 +119,13 @@ class DhuriTokenVerifierTest {
         assertThat(u.name()).isEqualTo("Learner");
         assertThat(u.team()).isEqualTo("team_abc");
         assertThat(u.hasFeature("speaking.mock")).isTrue();
+        assertThat(u.hasFeature("tutor.minutes")).isTrue();
+        assertThat(u.hasFeature("exams")).isTrue();
+        assertThat(u.hasFeature("downloads")).isFalse();
+        assertThat(u.hasFeature("seats")).isFalse();
+        assertThat(u.can("lessons:read")).isTrue();
+        assertThat(u.can("lessons")).isFalse();
+        assertThat(u.can("billing:read")).isFalse();
         assertThat(u.hasPlan("premium-30d")).isTrue();
         assertThat(u.isAdmin()).isFalse();
     }
@@ -142,6 +154,24 @@ class DhuriTokenVerifierTest {
     }
 
     @Test
+    void refusesAnIdTokenPresentedAsAnAccessToken() {
+        String idToken = valid(Map.of("token_use", "id"));
+        assertThat(verifier().verify(idToken)).isNull();
+        assertThat(verifier().verifyDetailed(idToken).failure())
+                .isInstanceOf(DhuriTokenVerifier.Failure.NotAnAccessToken.class);
+    }
+
+    @Test
+    void doesNotFetchKeysForEveryMadeUpKeyId() {
+        DhuriTokenVerifier v = verifier();
+        assertThat(v.verify(valid(Map.of()))).isNotNull();
+        for (int i = 0; i < 10; i++) {
+            assertThat(v.verify(sign(strangerPrivate, strangerKid, ISSUER, AUDIENCE, Map.of()))).isNull();
+        }
+        assertThat(fetches).as("unknown keys cannot force a fetch each time").isEqualTo(1);
+    }
+
+    @Test
     void refusesATokenMintedForAnotherApp() {
         assertThat(verifier().verify(sign(publishedPrivate, publishedKid, ISSUER, "another-app", Map.of())))
                 .as("a token for a different app in the same environment must not authenticate here")
@@ -167,7 +197,7 @@ class DhuriTokenVerifierTest {
         Instant past = Instant.now().minus(Duration.ofHours(2));
         String token = Jwts.builder().header().keyId(publishedKid).and()
                 .issuer(ISSUER).audience().add(AUDIENCE).and()
-                .subject("usr_abc")
+                .subject("usr_abc").claim("token_use", "access")
                 .issuedAt(Date.from(past)).expiration(Date.from(past.plusSeconds(600)))
                 .signWith(publishedPrivate, Jwts.SIG.RS256).compact();
         assertThat(verifier().verify(token)).isNull();
@@ -180,7 +210,7 @@ class DhuriTokenVerifierTest {
         Instant longAgo = Instant.now().minus(Duration.ofDays(90));
         String token = Jwts.builder().header().keyId(publishedKid).and()
                 .issuer(ISSUER).audience().add(AUDIENCE).and()
-                .subject("usr_abc")
+                .subject("usr_abc").claim("token_use", "access")
                 .issuedAt(Date.from(longAgo)).expiration(Date.from(Instant.now().plusSeconds(3600)))
                 .signWith(publishedPrivate, Jwts.SIG.RS256).compact();
         assertThat(verifier(Duration.ofDays(7)).verify(token)).isNull();

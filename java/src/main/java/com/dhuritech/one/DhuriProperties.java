@@ -1,4 +1,4 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

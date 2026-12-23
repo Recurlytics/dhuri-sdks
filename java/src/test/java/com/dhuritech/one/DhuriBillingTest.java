@@ -1,4 +1,4 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;

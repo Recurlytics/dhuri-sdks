@@ -1,4 +1,4 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;

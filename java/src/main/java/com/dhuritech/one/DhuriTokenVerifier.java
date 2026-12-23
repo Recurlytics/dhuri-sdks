@@ -1,4 +1,4 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,9 +13,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.spec.RSAPublicKeySpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,8 +54,11 @@ public final class DhuriTokenVerifier {
 
     private final DhuriProperties props;
     private final Function<String, JsonNode> fetch;
+    private static final Duration KEY_COOLDOWN = Duration.ofSeconds(10);
+
     private final Map<String, PublicKey> keys = new ConcurrentHashMap<>();
     private volatile Instant fetchedAt = Instant.EPOCH;
+    private volatile Instant triedAt = Instant.EPOCH;
 
     public DhuriTokenVerifier(DhuriProperties props, Function<String, JsonNode> fetch) {
         this.props = props;
@@ -70,7 +75,12 @@ public final class DhuriTokenVerifier {
         if (!props.configured() || token == null || token.isBlank()) return null;
         try {
             Jws<Claims> jws = parse(token);
-            return toUser(jws.getPayload());
+            Claims claims = jws.getPayload();
+            if (!isAccessToken(claims)) {
+                log.debug("Dhuri token rejected: not an access token");
+                return null;
+            }
+            return toUser(claims);
         } catch (Exception e) {
             log.debug("Dhuri token rejected: {}", e.toString());
             return null;
@@ -84,6 +94,7 @@ public final class DhuriTokenVerifier {
         record UnknownKey() implements Failure {}
         record WrongIssuer() implements Failure {}
         record WrongAudience() implements Failure {}
+        record NotAnAccessToken() implements Failure {}
         record Expired() implements Failure {}
         record TooOld() implements Failure {}
         record Malformed() implements Failure {}
@@ -103,7 +114,9 @@ public final class DhuriTokenVerifier {
         if (!props.configured()) return new Result(null, new Failure.NotConfigured());
         if (token == null || token.isBlank()) return new Result(null, new Failure.Malformed());
         try {
-            return new Result(toUser(parse(token).getPayload()), null);
+            Claims claims = parse(token).getPayload();
+            if (!isAccessToken(claims)) return new Result(null, new Failure.NotAnAccessToken());
+            return new Result(toUser(claims), null);
         } catch (io.jsonwebtoken.ExpiredJwtException e) {
             return new Result(null, new Failure.Expired());
         } catch (io.jsonwebtoken.IncorrectClaimException e) {
@@ -119,6 +132,11 @@ public final class DhuriTokenVerifier {
         } catch (Exception e) {
             return new Result(null, new Failure.Malformed());
         }
+    }
+
+    /** An ID token is signed by the same keys for the same app, but it describes a sign-in and grants nothing. */
+    private static boolean isAccessToken(Claims claims) {
+        return "access".equals(claims.get("token_use"));
     }
 
     private Jws<Claims> parse(String token) {
@@ -139,8 +157,14 @@ public final class DhuriTokenVerifier {
         // requireIssuedAt cannot express either: it means "iat is approximately this instant", so
         // it is a pin, not a range, and using it for a bound rejects every real token.
         Jws<Claims> jws = parser.build().parseSignedClaims(token);
-        java.util.Date issuedAt = jws.getPayload().getIssuedAt();
-        if (issuedAt != null) {
+        Claims claims = jws.getPayload();
+        if (claims.getSubject() == null || claims.getExpiration() == null) {
+            throw new IllegalArgumentException("token has no subject or no expiry");
+        }
+        java.util.Date issuedAt = claims.getIssuedAt();
+        if (issuedAt == null) {
+            throw new IllegalArgumentException("token has no issue time");
+        } else {
             Instant iat = issuedAt.toInstant();
             if (iat.isAfter(now.plus(props.clockSkew()))) {
                 // A token from the future means a badly wrong clock, or an attempt to buy tolerance
@@ -168,11 +192,21 @@ public final class DhuriTokenVerifier {
                 c.get("env", String.class),
                 c.get("team_id", String.class),
                 roles,
-                strings(c.get("features")),
+                strings(c.get("permissions")),
+                features(c.get("features")),
                 strings(c.get("plans")),
                 c.get("ent_ref", String.class),
                 c.getIssuedAt() == null ? null : c.getIssuedAt().toInstant(),
                 c.getExpiration() == null ? null : c.getExpiration().toInstant());
+    }
+
+    private static Map<String, Object> features(Object claim) {
+        if (!(claim instanceof Map<?, ?> map)) return Map.of();
+        Map<String, Object> out = new LinkedHashMap<>();
+        map.forEach((name, value) -> {
+            if (value != null) out.put(String.valueOf(name), value);
+        });
+        return out;
     }
 
     private static List<String> strings(Object claim) {
@@ -225,12 +259,13 @@ public final class DhuriTokenVerifier {
     }
 
     private PublicKey keyFor(String kid) {
-        if (keys.isEmpty()) refresh();
+        if (keys.isEmpty() || fetchedAt.plus(props.keyCacheSeconds()).isBefore(Instant.now())) refresh();
         return kid == null ? keys.values().stream().findFirst().orElse(null) : keys.get(kid);
     }
 
     private void refresh() {
-        if (keysFetchedAt().plus(props.keyCacheSeconds()).isAfter(Instant.now()) && !keys.isEmpty()) return;
+        if (!keys.isEmpty() && triedAt.plus(cooldown()).isAfter(Instant.now())) return;
+        triedAt = Instant.now();
         try {
             JsonNode set = fetch.apply(props.jwksUri());
             Map<String, PublicKey> fresh = new ConcurrentHashMap<>();
@@ -260,8 +295,9 @@ public final class DhuriTokenVerifier {
         }
     }
 
-    private Instant keysFetchedAt() {
-        return fetchedAt;
+    /** A flood of made-up key ids must not become a flood of requests, while a rotation still lands quickly. */
+    private Duration cooldown() {
+        return props.keyCacheSeconds().compareTo(KEY_COOLDOWN) < 0 ? props.keyCacheSeconds() : KEY_COOLDOWN;
     }
 
     private static PublicKey rsa(JsonNode jwk) throws Exception {

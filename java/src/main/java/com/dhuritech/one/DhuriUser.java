@@ -1,7 +1,8 @@
-package com.recurlytics.dhuri;
+package com.dhuritech.one;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The identity carried by a Dhuri token.
@@ -19,7 +20,8 @@ import java.util.List;
  * @param environment  the environment the token was minted for, {@code env_…}
  * @param team         the team the request acted as, {@code team_…}, when there is one
  * @param roles        roles held in the acting scope
- * @param features     features granted
+ * @param permissions  permissions held, for example {@code orders:create} or {@code orders:*}
+ * @param features     plan features by name: {@code true}/{@code false}, a cap, or {@code "unlimited"}
  * @param plans        plans held, with the computed status already applied
  * @param entitlementsUri set instead of the lists when they were too large to inline
  * @param issuedAt     when the token was minted
@@ -34,7 +36,8 @@ public record DhuriUser(
         String environment,
         String team,
         List<String> roles,
-        List<String> features,
+        List<String> permissions,
+        Map<String, Object> features,
         List<String> plans,
         String entitlementsUri,
         Instant issuedAt,
@@ -42,7 +45,8 @@ public record DhuriUser(
 
     public DhuriUser {
         roles = roles == null ? List.of() : List.copyOf(roles);
-        features = features == null ? List.of() : List.copyOf(features);
+        permissions = permissions == null ? List.of() : List.copyOf(permissions);
+        features = features == null ? Map.of() : Map.copyOf(features);
         plans = plans == null ? List.of() : List.copyOf(plans);
     }
 
@@ -66,12 +70,31 @@ public record DhuriUser(
         return roles.contains(role);
     }
 
+    /** Whether a permission is held, wildcards included: {@code orders:*} covers {@code orders:create}. */
+    public boolean can(String permission) {
+        return permissions.stream().anyMatch(held -> grants(held, permission));
+    }
+
+    /** Whether the plan includes a feature. A counted feature counts when its cap is above zero. */
     public boolean hasFeature(String feature) {
-        return features.contains(feature);
+        Object value = features.get(feature);
+        return Boolean.TRUE.equals(value) || "unlimited".equals(value)
+                || (value instanceof Number cap && cap.doubleValue() > 0);
     }
 
     public boolean hasPlan(String plan) {
         return plans.contains(plan);
+    }
+
+    private static boolean grants(String held, String wanted) {
+        if (held.equals(wanted)) return true;
+        String[] have = held.split(":", -1);
+        String[] want = wanted.split(":", -1);
+        for (int i = 0; i < have.length; i++) {
+            if (have[i].equals("*") && i == have.length - 1) return want.length >= have.length;
+            if (i >= want.length || (!have[i].equals("*") && !have[i].equals(want[i]))) return false;
+        }
+        return have.length == want.length;
     }
 
     /** True when entitlements were too large to inline and must be fetched. */

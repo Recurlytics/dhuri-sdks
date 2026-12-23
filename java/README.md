@@ -2,6 +2,16 @@
 
 Accept Dhuri One as your identity provider, and verify the webhooks it sends you.
 
+```xml
+<dependency>
+  <groupId>com.dhuritech</groupId>
+  <artifactId>dhuri-one</artifactId>
+  <version>0.3.0</version>
+</dependency>
+```
+
+Java 21 or later.
+
 There is no shared secret. Dhuri is an OAuth 2.1 provider, so the SDK verifies tokens against a
 published key set: nothing to distribute, nothing to rotate, and a leaked application credential
 cannot mint tokens.
@@ -18,7 +28,8 @@ if (user == null) {
 }
 user.applicationId();   // the id you set when you created the user — key your rows on this
 user.roles();           // roles in the acting scope
-user.features();        // granted features
+user.can("orders:create"); // permissions, wildcards included
+user.hasFeature("exports"); // on, "unlimited", or a cap above zero
 user.plans();           // plans, with the computed status applied
 ```
 
@@ -44,7 +55,7 @@ The default window is five minutes; `new WebhookVerifier(secret, Duration.ofSeco
 ## Sell plans with payment links
 
 ```java
-var billing = new DhuriBilling("https://api.example.com", System.getenv("DHURI_API_KEY")); // sk_…, server side only
+var billing = new DhuriBilling("https://one-api.dhuritech.com", System.getenv("DHURI_API_KEY")); // sk_…, server side only
 
 for (DhuriBilling.Offer o : billing.pricing()) {
     // o.planName(), o.durationDays(), o.prices() in minor units
@@ -74,7 +85,7 @@ Add the dependency and set two properties. The verifier is then a bean, with no 
 
 ```yaml
 dhuri:
-  issuer: https://api.example.com/oidc/env_01a0ddec3fc87290a9ff42247b57a0ed
+  issuer: https://one-api.dhuritech.com/oidc/env_01a0ddec3fc87290a9ff42247b57a0ed
   audience: your-client-id
 ```
 
@@ -105,12 +116,23 @@ Unset, nothing is registered and the application behaves as before.
 | Signature (RS256, published keys) | a forged or tampered token |
 | Issuer, pinned to one environment | a token from a dev environment in production |
 | Audience, pinned to this client | a token minted for another app |
+| Access token only | an ID token sent as if it granted access |
 | Expiry and clock skew | an expired token |
 | `maxTokenAge`, default 7 days | a token minted long ago with a leaked signing key |
 
 Keys are cached. A signature matching no cached key triggers one refetch, so a rotation takes effect
 without a restart and without ever trusting an unknown key. A failed fetch keeps the cached keys: a
 provider outage should not sign everyone out.
+
+## Moving from `com.recurlytics:dhuri-sdk-java`
+
+Version 0.2.0 stays on Maven Central but gets no more releases. To move:
+
+1. Change the dependency to `com.dhuritech:dhuri-one:0.3.0`.
+2. Change imports from `com.recurlytics.dhuri` to `com.dhuritech.one`. Your `dhuri.*` properties stay the same.
+3. `features()` is now a map of feature name to value, and `hasFeature` reads it correctly. In 0.2.0 it
+   always answered `false` for tokens from Dhuri One.
+4. `verify` now refuses ID tokens. Send the access token to your API.
 
 ## Building
 
