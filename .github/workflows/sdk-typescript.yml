@@ -27,7 +27,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Only a version tag releases, and only once the npm environment's reviewers approve.
+  # A version tag only stages the release; a maintainer approves it on npm with two-factor authentication.
   publish:
     if: startsWith(github.ref, 'refs/tags/typescript-v')
     needs: build
@@ -47,5 +47,6 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Check the tag matches the package
         run: test "$GITHUB_REF_NAME" = "typescript-v$(node -p 'require("./package.json").version')"
+      - run: npm install -g npm@11.19.0
       - run: npm ci
-      - run: npm publish
+      - run: npm stage publish
