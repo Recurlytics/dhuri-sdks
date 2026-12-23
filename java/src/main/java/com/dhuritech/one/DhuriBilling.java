@@ -1,15 +1,9 @@
 package com.dhuritech.one;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -40,74 +34,37 @@ public class DhuriBilling {
     public record PaymentLink(String id, String plan, String planName, boolean active, boolean payable, String url,
                               String createdAt) {}
 
-    private static final ObjectMapper JSON = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-    private final URI base;
-    private final String apiKey;
-    private final HttpClient http;
+    private final ApiHttp api;
 
     /**
      * @param apiUrl the Dhuri API origin, for example {@code https://api.example.com}
      * @param apiKey the environment's secret key, {@code sk_…}
      */
     public DhuriBilling(String apiUrl, String apiKey) {
-        this(apiUrl, apiKey, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        this(apiUrl, apiKey, ApiHttp.defaultClient());
     }
 
     public DhuriBilling(String apiUrl, String apiKey, HttpClient http) {
-        if (apiUrl == null || !apiUrl.matches("https?://.+")) {
-            throw new IllegalArgumentException("apiUrl must be an http(s) origin");
-        }
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalArgumentException("apiKey is required");
-        }
-        this.base = URI.create(apiUrl.replaceAll("/+$", "") + "/api/v1/");
-        this.apiKey = apiKey;
-        this.http = Objects.requireNonNull(http);
+        this.api = new ApiHttp(apiUrl, apiKey, http);
     }
 
     /** Every plan with a price, its prices, and the link that sells it. For a pricing page. */
     public List<Offer> pricing() {
-        return Arrays.asList(call("GET", "pricing", null, Offer[].class));
+        return Arrays.asList(api.call("GET", "pricing", null, Offer[].class));
     }
 
     public List<PaymentLink> paymentLinks() {
-        return Arrays.asList(call("GET", "payment-links", null, PaymentLink[].class));
+        return Arrays.asList(api.call("GET", "payment-links", null, PaymentLink[].class));
     }
 
     /** Opens a new link for the plan (its key, or its {@code plan_…} id). Plans can have several. */
     public PaymentLink createPaymentLink(String plan) {
-        return call("POST", "payment-links", Map.of("plan", Objects.requireNonNull(plan, "plan")), PaymentLink.class);
+        return api.call("POST", "payment-links", Map.of("plan", Objects.requireNonNull(plan, "plan")), PaymentLink.class);
     }
 
     /** A link that is off answers "not available" to anyone who opens it; turning it on again restores it. */
     public PaymentLink setPaymentLinkActive(String linkId, boolean active) {
-        return call("PATCH", "payment-links/" + segment(linkId), Map.of("active", active), PaymentLink.class);
-    }
-
-    private <T> T call(String method, String path, Object body, Class<T> type) {
-        try {
-            HttpRequest.Builder req = HttpRequest.newBuilder(base.resolve(path))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("Accept", "application/json");
-            if (body == null) {
-                req.method(method, HttpRequest.BodyPublishers.noBody());
-            } else {
-                req.header("Content-Type", "application/json")
-                        .method(method, HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body)));
-            }
-            HttpResponse<byte[]> res = http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray());
-            if (res.statusCode() / 100 != 2) {
-                throw DhuriApiException.from(res.statusCode(), res.body());
-            }
-            return JSON.readValue(res.body(), type);
-        } catch (IOException e) {
-            throw new DhuriApiException(0, "network_error", "Could not reach Dhuri: " + e.getMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new DhuriApiException(0, "interrupted", "Interrupted while calling Dhuri", e);
-        }
+        return api.call("PATCH", "payment-links/" + segment(linkId), Map.of("active", active), PaymentLink.class);
     }
 
     /** Checked, not encoded: the request URI is resolved, and a ".." would otherwise reach a different endpoint. */
@@ -123,6 +80,7 @@ public class DhuriBilling {
 
         private final int status;
         private final String code;
+        private String requestId;
 
         public DhuriApiException(int status, String code, String message, Throwable cause) {
             super(message, cause);
@@ -130,17 +88,20 @@ public class DhuriBilling {
             this.code = code;
         }
 
-        static DhuriApiException from(int status, byte[] body) {
+        static DhuriApiException from(int status, byte[] body, String requestId) {
             String code = "http_" + status;
             String message = "Dhuri answered " + status;
             try {
-                JsonNode problem = JSON.readTree(body);
+                JsonNode problem = ApiHttp.JSON.readTree(body);
                 code = problem.path("code").asText(code);
                 message = problem.path("detail").asText(message);
+                requestId = problem.path("requestId").asText(requestId);
             } catch (IOException ignored) {
                 // Not a problem document (a proxy page, say): the status alone has to do.
             }
-            return new DhuriApiException(status, code, message, null);
+            DhuriApiException refusal = new DhuriApiException(status, code, message, null);
+            refusal.requestId = requestId;
+            return refusal;
         }
 
         public int status() {
@@ -149,6 +110,11 @@ public class DhuriBilling {
 
         public String code() {
             return code;
+        }
+
+        /** What to quote when asking for help; null when the request never got an answer. */
+        public String requestId() {
+            return requestId;
         }
     }
 }

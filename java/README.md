@@ -1,6 +1,6 @@
 # Dhuri One Java SDK
 
-Accept Dhuri One as your identity provider, and verify the webhooks it sends you.
+Accept Dhuri One as your identity provider, check what someone may do, count what they use, and verify the webhooks it sends you.
 
 ```xml
 <dependency>
@@ -35,6 +35,24 @@ user.plans();           // plans, with the computed status applied
 
 `applicationId()` returns the `external_id` you supplied, falling back to Dhuri's own subject. Using
 `externalId` means a signed-in user needs no lookup to find their record.
+
+## Check access and count usage
+
+```java
+var access = new DhuriAccess("https://one-api.dhuritech.com", System.getenv("DHURI_API_KEY")); // sk_…, server side only
+
+if (!access.can(user.subject(), "orders:create")) {
+    return ResponseEntity.status(403).build();
+}
+
+var result = access.recordUsage(DhuriAccess.Usage.ofUser(user.subject(), "api_calls")
+        .idempotencyKey(requestId)); // a UUID: a retry with the same one is counted once
+result.remaining();               // null when the plan sets no cap
+```
+
+Name the user by `subject()` (`usr_…`), not `applicationId()`. At the cap, `recordUsage` throws
+`DhuriApiException` with code `quota_exceeded` and counts nothing; `requestId()` identifies the call if
+you need help with it.
 
 ## Verify a webhook
 
@@ -80,8 +98,9 @@ Signed-in users can also buy and renew from the hosted account page, with no cod
 
 ## Spring Boot
 
-Add the dependency and set two properties. The verifier is then a bean, with no code (add
-`dhuri.api.url` and `dhuri.api.key` and `DhuriBilling` is a bean too):
+Add the dependency and set two properties. The verifier is then a bean, with no code. Add
+`dhuri.api.key` and `DhuriAccess` and `DhuriBilling` are beans too (`dhuri.api.url` only if the API is
+somewhere other than `https://one-api.dhuritech.com`):
 
 ```yaml
 dhuri:
@@ -142,6 +161,5 @@ mvn test
 
 ## Not in here yet
 
-A management API client for provisioning users and entitlements from your own code, and a Spring
-Security starter that wires the filter for you. The verification and webhook halves are the part an
-application cannot write correctly on its own, so they are the part that is here.
+A management API client for provisioning users and plans from your own code, and a Spring Security
+starter that wires the filter for you.

@@ -47,11 +47,21 @@ public class DhuriAutoConfiguration {
         });
     }
 
-    /** With {@code dhuri.api.url} and {@code dhuri.api.key} set, plans and payment links are a bean too. */
+    private static final String DEFAULT_API = "https://one-api.dhuritech.com";
+
+    /** With {@code dhuri.api.key} set, access checks and usage are a bean. */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "dhuri.api", name = "key")
+    public DhuriAccess dhuriAccess(Environment env) {
+        return new DhuriAccess(env.getProperty("dhuri.api.url", DEFAULT_API), env.getRequiredProperty("dhuri.api.key"));
+    }
+
+    /** With {@code dhuri.api.key} set, plans and payment links are a bean too. */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "dhuri.api", name = "key")
     public DhuriBilling dhuriBilling(Environment env) {
-        return new DhuriBilling(env.getRequiredProperty("dhuri.api.url"), env.getRequiredProperty("dhuri.api.key"));
+        return new DhuriBilling(env.getProperty("dhuri.api.url", DEFAULT_API), env.getRequiredProperty("dhuri.api.key"));
     }
 }
